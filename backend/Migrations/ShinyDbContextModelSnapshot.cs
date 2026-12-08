@@ -174,6 +174,15 @@ namespace UltimateShinyDex.Api.Migrations
                     b.Property<int>("HuntId")
                         .HasColumnType("int");
 
+                    b.Property<string>("OriginalForm")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OriginalGender")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OriginalPokemon")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("PhaseNumber")
                         .HasColumnType("int");
 

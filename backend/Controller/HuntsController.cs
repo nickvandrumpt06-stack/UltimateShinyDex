@@ -552,27 +552,21 @@ namespace UltimateShinyDex.Api.Controllers
             }
 
             var phase = new HuntPhase
-            {
-                HuntId =
-                    hunt.Id,
+{
+    HuntId = hunt.Id,
+    PhaseNumber = hunt.CurrentPhaseNumber,
+    Encounters = hunt.UsesCounter
+        ? hunt.CurrentEncounters
+        : null,
+    FoundShiny = shiny,
 
-                PhaseNumber =
-                    hunt.CurrentPhaseNumber,
+    OriginalPokemon = shiny.Pokemon,
+    OriginalForm = shiny.Form,
+    OriginalGender = shiny.Gender,
 
-                Encounters =
-                    hunt.UsesCounter
-                        ? hunt.CurrentEncounters
-                        : null,
-
-                FoundShiny =
-                    shiny,
-
-                WasTarget =
-                    request.WasTarget,
-
-                CompletedAt =
-                    DateTime.UtcNow
-            };
+    WasTarget = request.WasTarget,
+    CompletedAt = DateTime.UtcNow
+};
 
             _context.HuntPhases.Add(
                 phase

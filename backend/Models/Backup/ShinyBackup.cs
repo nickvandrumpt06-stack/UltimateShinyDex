@@ -2,7 +2,8 @@ namespace UltimateShinyDex.Api.Models.Backup
 {
     public class ShinyBackup
     {
-        public int Version { get; set; } = 3;
+
+        public int Version { get; set; } = 4;
 
         public DateTime ExportedAt { get; set; }
             = DateTime.UtcNow;
@@ -138,16 +139,22 @@ namespace UltimateShinyDex.Api.Models.Backup
     }
 
     public class HuntPhaseBackupItem
-    {
-        public int PhaseNumber { get; set; }
+{
+    public int PhaseNumber { get; set; }
 
-        public int? Encounters { get; set; }
+    public int? Encounters { get; set; }
 
-        // Refers to ShinyBackupItem.SourceId.
-        public int? FoundShinySourceId { get; set; }
+    // Refers to ShinyBackupItem.SourceId.
+    public int? FoundShinySourceId { get; set; }
 
-        public bool WasTarget { get; set; }
+    public string? OriginalPokemon { get; set; }
 
-        public DateTime CompletedAt { get; set; }
-    }
+    public string? OriginalForm { get; set; }
+
+    public string? OriginalGender { get; set; }
+
+    public bool WasTarget { get; set; }
+
+    public DateTime CompletedAt { get; set; }
+}
 }

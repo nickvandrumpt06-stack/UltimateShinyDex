@@ -205,23 +205,34 @@ function getEncounterSprite(encounter) {
   })
 }
 
-function getPhaseSprite(phase) {
-  if (!phase.foundShiny) {
-    return null
+function getPhaseIdentity(phase) {
+  if (phase.originalPokemon?.trim()) {
+    return {
+      pokemon: phase.originalPokemon,
+      form: phase.originalForm,
+      gender: phase.originalGender
+    }
   }
 
+  // Older backups may not have an original encounter snapshot.
+  return phase.foundShiny ?? null
+}
+
+function getPhaseSprite(phase) {
+  const original = getPhaseIdentity(phase)
+  if (!original) return null
+
+  const current = phase.foundShiny
+  const sameAppearance = current &&
+    ['pokemon', 'form', 'gender'].every(
+      (key) => normalizeValue(original[key]) === normalizeValue(current[key])
+    )
+
   return getPokemonSprite({
-    pokemon:
-      phase.foundShiny.pokemon,
-
-    form:
-      phase.foundShiny.form,
-
-    gender:
-      phase.foundShiny.gender,
-
-    customSpritePath:
-      phase.foundShiny.customSpritePath
+    pokemon: original.pokemon,
+    form: original.form,
+    gender: original.gender,
+    customSpritePath: sameAppearance ? current.customSpritePath : null
   })
 }
 
@@ -245,14 +256,10 @@ function getEncounterSubtitle(
 }
 
 function getPhaseSubtitle(phase) {
-  if (!phase.foundShiny) {
-    return ''
-  }
+  const original = getPhaseIdentity(phase)
+  if (!original) return ''
 
-  return [
-    phase.foundShiny.form,
-    phase.foundShiny.gender
-  ]
+  return [original.form, original.gender]
     .filter(Boolean)
     .join(' • ')
 }
@@ -468,13 +475,13 @@ function getTargetDetails(target) {
 }
 
 function getPhasePokemon(phase) {
-  if (!phase.foundShiny) {
-    return 'Unknown shiny'
-  }
+  const original = getPhaseIdentity(phase)
+  if (!original) return 'Unknown shiny'
 
-  return phase.foundShiny.nickname
-    ? `${phase.foundShiny.pokemon} “${phase.foundShiny.nickname}”`
-    : phase.foundShiny.pokemon
+  const nickname = phase.foundShiny?.nickname
+  return nickname
+    ? `${original.pokemon} “${nickname}”`
+    : original.pokemon
 }
 
 function formatDate(value) {
@@ -828,10 +835,7 @@ function formatDate(value) {
                     phase
                   )
                 "
-                :alt="
-                  phase.foundShiny
-                    ?.pokemon
-                "
+                :alt="getPhasePokemon(phase)"
                 class="pokemon-sprite medium"
               />
 

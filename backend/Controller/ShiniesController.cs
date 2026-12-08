@@ -48,8 +48,8 @@ public async Task<ActionResult<ShinyBackup>> ExportCollection()
         .ToListAsync();
 
     var backup = new ShinyBackup
-    {
-        Version = 3,
+{
+    Version = 4,
         ExportedAt = DateTime.UtcNow,
 
         Shinies = shinies
@@ -130,19 +130,28 @@ public async Task<ActionResult<ShinyBackup>> ExportCollection()
                     .ToList(),
 
                 Phases = hunt.Phases
-                    .OrderBy(phase => phase.PhaseNumber)
-                    .Select(phase => new HuntPhaseBackupItem
-                    {
-                        PhaseNumber = phase.PhaseNumber,
-                        Encounters = phase.Encounters,
+    .OrderBy(phase => phase.PhaseNumber)
+    .Select(phase => new HuntPhaseBackupItem
+    {
+        PhaseNumber = phase.PhaseNumber,
+        Encounters = phase.Encounters,
 
-                        FoundShinySourceId =
-                            phase.FoundShinyId,
+        FoundShinySourceId =
+            phase.FoundShinyId,
 
-                        WasTarget = phase.WasTarget,
-                        CompletedAt = phase.CompletedAt
-                    })
-                    .ToList()
+        OriginalPokemon =
+            phase.OriginalPokemon,
+
+        OriginalForm =
+            phase.OriginalForm,
+
+        OriginalGender =
+            phase.OriginalGender,
+
+        WasTarget = phase.WasTarget,
+        CompletedAt = phase.CompletedAt
+    })
+    .ToList()
             })
             .ToList()
     };
@@ -467,24 +476,39 @@ public async Task<IActionResult> ImportCollection(
                     }
 
                     hunt.Phases.Add(
-                        new HuntPhase
-                        {
-                            PhaseNumber =
-                                backupPhase.PhaseNumber,
+    new HuntPhase
+    {
+        PhaseNumber =
+            backupPhase.PhaseNumber,
 
-                            Encounters =
-                                backupPhase.Encounters,
+        Encounters =
+            backupPhase.Encounters,
 
-                            FoundShiny =
-                                foundShiny,
+        FoundShiny =
+            foundShiny,
 
-                            WasTarget =
-                                backupPhase.WasTarget,
+        OriginalPokemon =
+            backup.Version >= 4
+                ? backupPhase.OriginalPokemon
+                : foundShiny?.Pokemon,
 
-                            CompletedAt =
-                                backupPhase.CompletedAt
-                        }
-                    );
+        OriginalForm =
+            backup.Version >= 4
+                ? backupPhase.OriginalForm
+                : foundShiny?.Form,
+
+        OriginalGender =
+            backup.Version >= 4
+                ? backupPhase.OriginalGender
+                : foundShiny?.Gender,
+
+        WasTarget =
+            backupPhase.WasTarget,
+
+        CompletedAt =
+            backupPhase.CompletedAt
+    }
+);
                 }
 
                 _context.Hunts.Add(
@@ -579,49 +603,69 @@ public async Task<IActionResult> ImportCollection(
         }
 
         [HttpPut("{id:int}")]
-        public async Task<IActionResult> UpdateShiny(
-            int id,
-            Shiny updatedShiny
-        )
-        {
-            var shiny = await _context.Shinies
-                .Include(shiny => shiny.Marks)
-                .FirstOrDefaultAsync(
-                    shiny => shiny.Id == id
-                );
+public async Task<IActionResult> UpdateShiny(
+    int id,
+    Shiny updatedShiny
+)
+{
+    var shiny = await _context.Shinies
+        .Include(shiny => shiny.Marks)
+        .FirstOrDefaultAsync(
+            shiny => shiny.Id == id
+        );
 
-            if (shiny == null)
+    if (shiny == null)
+    {
+        return NotFound();
+    }
+
+    // Check whether the Pokémon's appearance has changed.
+    var speciesChanged = !string.Equals(
+        shiny.Pokemon?.Trim(),
+        updatedShiny.Pokemon?.Trim(),
+        StringComparison.OrdinalIgnoreCase
+    );
+
+    var formChanged = !string.Equals(
+        (shiny.Form ?? "").Trim(),
+        (updatedShiny.Form ?? "").Trim(),
+        StringComparison.OrdinalIgnoreCase
+    );
+
+    // Reset the custom sprite when evolving
+    // or changing to another form.
+    if (speciesChanged || formChanged)
+    {
+        shiny.CustomSpritePath = null;
+    }
+
+    shiny.Pokemon = updatedShiny.Pokemon;
+    shiny.Nickname = updatedShiny.Nickname;
+    shiny.Nature = updatedShiny.Nature;
+    shiny.Game = updatedShiny.Game;
+    shiny.Ball = updatedShiny.Ball;
+    shiny.Method = updatedShiny.Method;
+    shiny.Encounters = updatedShiny.Encounters;
+    shiny.IsAlpha = updatedShiny.IsAlpha;
+    shiny.Gender = updatedShiny.Gender;
+    shiny.Form = updatedShiny.Form;
+
+    shiny.Marks.Clear();
+
+    foreach (var updatedMark in updatedShiny.Marks)
+    {
+        shiny.Marks.Add(
+            new ShinyMark
             {
-                return NotFound();
+                MarkName = updatedMark.MarkName
             }
+        );
+    }
 
-            shiny.Pokemon = updatedShiny.Pokemon;
-            shiny.Nickname = updatedShiny.Nickname;
-            shiny.Nature = updatedShiny.Nature;
-            shiny.Game = updatedShiny.Game;
-            shiny.Ball = updatedShiny.Ball;
-            shiny.Method = updatedShiny.Method;
-            shiny.Encounters = updatedShiny.Encounters;
-            shiny.IsAlpha = updatedShiny.IsAlpha;
-            shiny.Gender = updatedShiny.Gender;
-            shiny.Form = updatedShiny.Form;
+    await _context.SaveChangesAsync();
 
-            shiny.Marks.Clear();
-
-            foreach (var updatedMark in updatedShiny.Marks)
-            {
-                shiny.Marks.Add(
-                    new ShinyMark
-                    {
-                        MarkName = updatedMark.MarkName
-                    }
-                );
-            }
-
-            await _context.SaveChangesAsync();
-
-            return NoContent();
-        }
+    return NoContent();
+}
 
         [HttpPost("{id:int}/sprite")]
         public async Task<IActionResult> UploadSprite(

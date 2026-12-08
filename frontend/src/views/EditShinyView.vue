@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { natures, games, balls } from '../data/options'
 import { pokemonDex } from '../data/pokedex'
 import { marksAndRibbons } from '../data/marks'
+import { getEvolutions } from '../data/evolutions'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,6 +24,13 @@ const selectedMarks = ref([])
 
 const selectedSpriteFile = ref(null)
 const currentSpritePath = ref('')
+
+const evolutionOptions = ref([])
+const showEvolutions = ref(false)
+const loadingEvolutions = ref(false)
+const evolutionMessage = ref('')
+const canEvolve = computed(() => evolutionOptions.value.length > 0)
+let evolutionRequestId = 0
 
 
 const availableForms = computed(() => {
@@ -106,6 +114,48 @@ watch(pokemon, (newPokemon) => {
 
   form.value = firstForm?.form ?? ''
 })
+
+async function checkCanEvolve() {
+  const requestId = ++evolutionRequestId
+  showEvolutions.value = false
+  evolutionOptions.value = []
+  loadingEvolutions.value = false
+
+  if (!pokemon.value.trim()) return
+
+  loadingEvolutions.value = true
+
+  try {
+    const options = await getEvolutions(pokemon.value, gender.value, form.value, nature.value)
+
+    if (requestId === evolutionRequestId) {
+      evolutionOptions.value = options
+    }
+  } catch (error) {
+    if (requestId === evolutionRequestId) {
+      console.error(error)
+    }
+  } finally {
+    if (requestId === evolutionRequestId) {
+      loadingEvolutions.value = false
+    }
+  }
+}
+
+watch([pokemon, gender, form, nature], checkCanEvolve)
+
+function loadEvolutions() {
+  showEvolutions.value = !showEvolutions.value
+}
+
+function selectEvolution(evolution) {
+  const previousPokemon = pokemon.value
+  pokemon.value = evolution.pokemon
+  form.value = evolution.form ?? ''
+  showEvolutions.value = false
+  evolutionMessage.value =
+    `${previousPokemon} will evolve into ${pokemon.value} when you save your changes.`
+}
 
 async function deleteShiny() {
   const confirmed = window.confirm(
@@ -259,6 +309,37 @@ onMounted(() => {
             type="text"
             required
           />
+
+          <button
+            v-if="canEvolve"
+            type="button"
+            class="evolve-button"
+            :disabled="loadingEvolutions"
+            @click="loadEvolutions"
+          >
+            {{ showEvolutions ? 'Close Evolutions' : 'Evolve Pokémon' }}
+          </button>
+
+          <div v-if="showEvolutions" class="evolution-options">
+            <button
+              v-for="evolution in evolutionOptions"
+              :key="evolution.key"
+              type="button"
+              class="evolution-option"
+              @click="selectEvolution(evolution)"
+            >
+              <img
+                :src="evolution.sprite"
+                :alt="evolution.pokemon"
+              />
+              <span>{{ evolution.pokemon }}</span>
+              <small v-if="evolution.form">{{ evolution.form }}</small>
+            </button>
+          </div>
+
+          <p v-if="evolutionMessage" class="evolution-message">
+            {{ evolutionMessage }}
+          </p>
         </div>
 
         <div class="form-group">
@@ -717,5 +798,65 @@ onMounted(() => {
 
 .form-actions button:hover {
   opacity: 0.9;
+}
+.evolve-button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 10px;
+  background: #2563eb;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.evolve-button:hover {
+  background: #1d4ed8;
+}
+
+.evolve-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.evolution-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 10px;
+  padding: 12px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.evolution-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.evolution-option:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+.evolution-option img {
+  width: 80px;
+  height: 80px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.evolution-message {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #6b7280;
 }
 </style>
